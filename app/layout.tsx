@@ -7,7 +7,7 @@ import "./globals.css";
 const body = Atkinson_Hyperlegible({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });
 const display = Young_Serif({ subsets: ["latin"], weight: "400", variable: "--font-display" });
 
-export const metadata: Metadata = { title: "Talking with Margaret", description: "Voice practice for aged-care students" };
+export const metadata: Metadata = { title: "Talking with Margaret", description: "Voice practice for aged-care students", robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function Layout({ children }: { children: ReactNode }) {

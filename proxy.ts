@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, cookieIsValid, gate } from "./lib/access.ts";
 
-/** Every API route needs the passcode, because each one can spend credits. */
+/** Unless access is public, every API route needs the passcode, because each one can spend credits. */
 export function proxy(req: NextRequest) {
   const state = gate();
   if (state === "open" || req.nextUrl.pathname === "/api/enter") return NextResponse.next();

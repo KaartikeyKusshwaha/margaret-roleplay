@@ -4,6 +4,7 @@ import { NO_USAGE, sessionCost } from "../lib/costs.ts";
 import { AGREE_TRUST, applyTurn, nextTrust, START_TRUST } from "../lib/engine.ts";
 import { parseFeedback, parseTurn, speakable, verifiedQuote } from "../lib/llm.ts";
 import { MAX_TOUCHES, touchReaction } from "../lib/touch.ts";
+import { gate } from "../lib/access.ts";
 import { worries } from "../lib/prompts.ts";
 import { checkDistress } from "../lib/safety.ts";
 import type { ModelTurn } from "../lib/types.ts";
@@ -100,6 +101,20 @@ test("Margaret objects each time her face is touched, then stops talking about i
   assert.equal(touchReaction(MAX_TOUCHES), null);
   // Her objections must not count as sharing a private worry.
   assert.match(worries(lines.map((l) => ({ role: "margaret" as const, text: l.text })), 60), /share now.*slipped/);
+});
+
+test("the site is locked by default on Vercel and opens only when asked to", () => {
+  const { ACCESS_CODE, PUBLIC_ACCESS, VERCEL } = process.env;
+  const at = (env: Record<string, string>) => {
+    for (const k of ["ACCESS_CODE", "PUBLIC_ACCESS", "VERCEL"]) delete process.env[k];
+    Object.assign(process.env, env);
+    return gate();
+  };
+  assert.equal(at({ VERCEL: "1" }), "closed");
+  assert.equal(at({ VERCEL: "1", ACCESS_CODE: "x" }), "passcode");
+  assert.equal(at({ VERCEL: "1", ACCESS_CODE: "x", PUBLIC_ACCESS: "yes" }), "open");
+  assert.equal(at({}), "open");
+  at(Object.fromEntries(Object.entries({ ACCESS_CODE, PUBLIC_ACCESS, VERCEL }).filter((e): e is [string, string] => e[1] !== undefined)));
 });
 
 test("session cost adds up", () => {

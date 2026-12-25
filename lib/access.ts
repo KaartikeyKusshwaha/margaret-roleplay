@@ -6,10 +6,12 @@ const digest = (s: string) => createHash("sha256").update(`margaret:${s}`).diges
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /**
- * "open" when no passcode is set on your own computer. On Vercel a missing
- * passcode means closed, so a forgotten setting can't expose the paid services.
+ * "open" when PUBLIC_ACCESS is "yes", or when no passcode is set on your own
+ * computer. Otherwise a missing passcode on Vercel means closed, so a forgotten
+ * setting can't expose the paid services by accident.
  */
 export function gate(): "open" | "closed" | "passcode" {
+  if (process.env.PUBLIC_ACCESS?.trim() === "yes") return "open";
   if (process.env.ACCESS_CODE?.trim()) return "passcode";
   return process.env.VERCEL ? "closed" : "open";
 }
