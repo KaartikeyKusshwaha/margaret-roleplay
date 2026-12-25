@@ -29,7 +29,8 @@ Without keys it runs as a labelled scripted demo with typed input.
 - **Private worries** (`lib/prompts.ts`): Margaret has three reasons for avoiding the shower. The AI is given one at a time, and only once trust has grown.
 - **Memory** (`lib/prompts.ts`): every turn includes the whole conversation (up to 40 student turns), how each line came across, and a list of facts and promises.
 - **Speed** (`lib/llm.ts`, `app/api/warm`): Groq answers first; if it fails or takes over 1.2 seconds, Gemini starts too and the first good answer wins. Connections open while the student is still talking.
-- **Sound and movement** (`lib/sound.ts`, `components/Portrait.tsx`): Margaret's face and the sound bars follow the real volume. The quiet room sound is made in code and goes silent while recording.
+- **Touching her face** (`lib/touch.ts`): clicking Margaret's face without asking makes her pull away and object out loud. Each of the first four times lowers trust, and she remembers it.
+- **Sound and movement** (`lib/sound.ts`, `components/Portrait.tsx`): Margaret's face and the sound bars follow the real volume. The light in her room follows her mood. The quiet room sound is made in code and goes silent while recording.
 - **Distress** (`lib/safety.ts`): fixed phrases are checked first and work without AI. The AI looks for subtler signs. Clear distress ends the role-play; possible distress pauses it and asks.
 - **Feedback** (`lib/llm.ts`): a quote is shown only if the student really said it.
 - **Privacy**: the app stores nothing; the conversation lives in the browser tab. Audio and text do go to the services above, and Google may use free-tier content to improve its products. Use a paid tier before involving real students.

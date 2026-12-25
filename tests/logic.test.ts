@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { NO_USAGE, sessionCost } from "../lib/costs.ts";
 import { AGREE_TRUST, applyTurn, nextTrust, START_TRUST } from "../lib/engine.ts";
 import { parseFeedback, parseTurn, speakable, verifiedQuote } from "../lib/llm.ts";
+import { MAX_TOUCHES, touchReaction } from "../lib/touch.ts";
 import { worries } from "../lib/prompts.ts";
 import { checkDistress } from "../lib/safety.ts";
 import type { ModelTurn } from "../lib/types.ts";
@@ -90,6 +91,15 @@ test("Margaret shares her worries one at a time, and only once she is warming to
   assert.doesNotMatch(worries([], 51), /cold|ashamed/);
   assert.match(worries(said("I slipped once."), 65), /share now.*cold/);
   assert.match(worries(said("I slipped once. It's cold. They left the door open."), 80), /no other worries/);
+});
+
+test("Margaret objects each time her face is touched, then stops talking about it", () => {
+  const lines = Array.from({ length: MAX_TOUCHES }, (_, i) => touchReaction(i)!);
+  for (const l of lines) assert.match(l.text, /face/);
+  assert.equal(new Set(lines.map((l) => l.text)).size, MAX_TOUCHES);
+  assert.equal(touchReaction(MAX_TOUCHES), null);
+  // Her objections must not count as sharing a private worry.
+  assert.match(worries(lines.map((l) => ({ role: "margaret" as const, text: l.text })), 60), /share now.*slipped/);
 });
 
 test("session cost adds up", () => {

@@ -1,11 +1,12 @@
 import type { Outcome, Turn } from "./types.ts";
 import { MAX_STUDENT_TURNS } from "./engine.ts";
+import { MAX_TOUCHES } from "./touch.ts";
 
 const MAX_TEXT = 1000;
 
 /** The browser holds the conversation, so check everything it sends. */
 export function readHistory(value: unknown): Turn[] | null {
-  if (!Array.isArray(value) || value.length > MAX_STUDENT_TURNS * 2 + 2) return null;
+  if (!Array.isArray(value) || value.length > MAX_STUDENT_TURNS * 2 + 2 + MAX_TOUCHES) return null;
   const turns: Turn[] = [];
   for (const t of value) {
     if ((t?.role !== "student" && t?.role !== "margaret") || typeof t.text !== "string") return null;

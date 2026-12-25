@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FeedbackView } from "../components/FeedbackView.tsx";
 import { Passcode } from "../components/Passcode.tsx";
-import { Portrait, Wave, type Activity } from "../components/Portrait.tsx";
+import { Door, Room, Wave, type Activity } from "../components/Portrait.tsx";
 import { NO_USAGE, type Usage } from "../lib/costs.ts";
 import { AGREE_TRUST, START_TRUST } from "../lib/engine.ts";
 import { OPENING_LINE } from "../lib/prompts.ts";
 import { endRoom, startRoom } from "../lib/sound.ts";
 import { speak, startRecording, stopSpeaking, unlockAudio, type Speaker } from "../lib/speech.ts";
+import { TOUCH_COST, TOUCH_NOTE, touchReaction } from "../lib/touch.ts";
 import type { Feedback, LlmUsage, Mood, Outcome, Turn, TurnResponse } from "../lib/types.ts";
 
 type Phase = "intro" | "talk" | "paused" | "stopped" | "feedback";
@@ -63,6 +64,9 @@ export default function Page() {
   const startedAt = useRef(0);
   /** Goes up whenever the scene changes, so late replies are ignored. */
   const scene = useRef(0);
+  /** Goes up with each new line or interruption, so a cut-off line can't reset the status. */
+  const line = useRef(0);
+  const touches = useRef(0);
   const log = useRef<HTMLOListElement>(null);
 
   const loadStatus = useCallback(async () => {
@@ -90,24 +94,39 @@ export default function Page() {
 
   const say = useCallback(async (text: string, speaker: Speaker, voiceMood?: Mood) => {
     const here = scene.current;
+    const mine = ++line.current;
     // Her face starts moving when the sound does, not while it loads.
-    const onStart = () => { if (speaker === "margaret" && here === scene.current) setStatus((now) => (now === "thinking" ? "speaking" : now)); };
+    const onStart = () => { if (speaker === "margaret" && here === scene.current && mine === line.current) setStatus((now) => (now === "thinking" ? "speaking" : now)); };
     if (speaker === "margaret") setStatus("thinking");
     const s = await speak(text, speaker, { mood: voiceMood, saveCredits, onStart });
     if (s.provider === "cartesia") addUsage({ cartesiaChars: s.chars });
     if (s.provider === "deepgram") addUsage({ deepgramChars: s.chars });
-    // Interrupting her starts a new recording, which must keep its own status.
-    if (speaker === "margaret" && here === scene.current) setStatus((now) => (now === "speaking" || now === "thinking" ? "idle" : now));
+    if (speaker === "margaret" && here === scene.current && mine === line.current) setStatus((now) => (now === "speaking" || now === "thinking" ? "idle" : now));
   }, [saveCredits]);
 
   const begin = () => {
     unlockAudio();
     scene.current++;
     startedAt.current = Date.now();
+    touches.current = 0;
     setHistory([{ role: "margaret", text: OPENING_LINE }]);
     setTrust(START_TRUST); setNotes([]); setMood("guarded"); setOutcome("ongoing"); setUsage(NO_USAGE);
     setFeedback(null); setError(""); setTyped(""); setHeard(""); setPhase("talk");
     void say(OPENING_LINE, "margaret", "guarded");
+  };
+
+  /** The student pressed her face. She only objects when she isn't already listening or thinking. */
+  const touchFace = () => {
+    if (status !== "idle" && status !== "speaking") return;
+    const reaction = touchReaction(touches.current);
+    if (!reaction) return;
+    touches.current++;
+    setError("");
+    setHistory((h) => [...h, { role: "margaret", text: reaction.text }]);
+    setTrust((t) => Math.max(0, t - TOUCH_COST));
+    setNotes((n) => (n.includes(TOUCH_NOTE) ? n : [...n, TOUCH_NOTE].slice(-30)));
+    setMood(reaction.mood);
+    void say(reaction.text, "margaret", reaction.mood);
   };
 
   const leaveScene = (next: Phase) => {
@@ -123,6 +142,7 @@ export default function Page() {
 
   const send = async (text: string) => {
     const here = scene.current;
+    line.current++;
     stopSpeaking();
     setError("");
     setHeard(text);
@@ -179,6 +199,7 @@ export default function Page() {
     if (recorder.current) return void stopTalking(); // second tap
     if (status !== "idle" && status !== "speaking") return;
     const here = scene.current;
+    line.current++;
     stopSpeaking();
     setError("");
     pressedAt.current = Date.now();
@@ -226,13 +247,13 @@ export default function Page() {
   const hasSpoken = history.some((t) => t.role === "student");
 
   if (phase === "feedback" && feedback)
-    return <FeedbackView feedback={feedback} usage={usage} seconds={seconds} onRestart={() => { leaveScene("intro"); setFeedback(null); }} />;
+    return <FeedbackView mood={mood} feedback={feedback} usage={usage} seconds={seconds} onRestart={() => { leaveScene("intro"); setFeedback(null); }} />;
 
   if (phase === "intro")
     return (
-      <main className="page intro">
-        <Portrait mood="guarded" />
-        <div>
+      <main className="intro">
+        <div className="hallway"><Door /></div>
+        <div className="welcome">
           <h1>Talking with Margaret</h1>
           <p className="lead">Margaret is 82 and lives in a care home. Her memory isn&apos;t what it was. She is due a shower, and she doesn&apos;t want one.</p>
           <p>Talk with her out loud for a few minutes, then get short feedback on communication, consent and dignity. Getting her into the shower is not the goal. How you treat her is.</p>
@@ -254,7 +275,7 @@ export default function Page() {
 
   if (phase === "paused" || phase === "stopped")
     return (
-      <main className={`page coach ${phase}`}>
+      <main className="page"><div className={`coach ${phase}`}>
         <p className="coach-tag">Practice coach, not Margaret</p>
         <h1>{phase === "stopped" ? "The role-play has stopped" : "Let's pause"}</h1>
         <p className="lead" role="alert">{coachText}</p>
@@ -272,7 +293,7 @@ export default function Page() {
             </>
           )}
         </div>
-      </main>
+      </div></main>
     );
 
   const activity: Activity = preparing ? "thinking" : ACTIVITY[status];
@@ -281,12 +302,17 @@ export default function Page() {
   return (
     <main className="talk">
       <section className="scene">
-        <Portrait mood={mood} activity={activity} />
+        <div className="stage">
+          <Room mood={mood} activity={activity} onTouch={touchFace} />
+          {history.length === 1 && <Door opening />}
+        </div>
+        <div className="controls">
+        <div className={`speech ${heard ? "yours" : ""} ${activity}`}>
         {heard
           ? <p className="line heard"><span>You</span>{heard}</p>
           : <p key={history.length} className={`line ${activity === "listening" || status === "hearing" ? "past" : ""}`} aria-live="polite">{last?.text.split(" ").map((w, i) => <span key={i} style={{ animationDelay: `${i * 55}ms` }}>{w} </span>)}</p>}
-        <Wave activity={activity} />
-        <p className="status" role="status">{preparing ? "Preparing your feedback…" : STATUS[status]}</p>
+          <div className="now"><Wave activity={activity} /><p className="status" role="status">{preparing ? "Preparing your feedback…" : STATUS[status]}</p></div>
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
         {ENDING[outcome] && <p className="notice">{ENDING[outcome]} You can finish now, or keep talking.</p>}
         {services?.listening && (
@@ -299,6 +325,7 @@ export default function Page() {
             onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); void startTalking(); } }}
             onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); release(); } }}
           >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="currentColor" /><path d="M5 11a7 7 0 0 0 14 0M12 18v4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
             {status === "recording" ? "Release or tap to send" : "Hold or tap to talk"}
           </button>
         )}
@@ -309,6 +336,7 @@ export default function Page() {
         <div className="row">
           <button onClick={() => { leaveScene("paused"); setCoachText(BREAK_TEXT); }} disabled={preparing}>I need a break</button>
           <button onClick={finish} disabled={!hasSpoken || busy}>Finish and get feedback</button>
+        </div>
         </div>
       </section>
       <aside>
