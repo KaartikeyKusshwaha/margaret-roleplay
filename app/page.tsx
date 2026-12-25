@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FeedbackView } from "../components/FeedbackView.tsx";
+import { Passcode } from "../components/Passcode.tsx";
 import { Portrait, Wave, type Activity } from "../components/Portrait.tsx";
 import { NO_USAGE, type Usage } from "../lib/costs.ts";
 import { AGREE_TRUST, START_TRUST } from "../lib/engine.ts";
@@ -36,6 +37,7 @@ export default function Page() {
   const [phase, setPhase] = useState<Phase>("intro");
   const [status, setStatus] = useState<Status>("idle");
   const [services, setServices] = useState<Services | null>(null);
+  const [access, setAccess] = useState<"checking" | "ok" | "passcode" | "closed">("checking");
   const [history, setHistory] = useState<Turn[]>([]);
   const [trust, setTrust] = useState(START_TRUST);
   const [notes, setNotes] = useState<string[]>([]);
@@ -63,10 +65,16 @@ export default function Page() {
   const scene = useRef(0);
   const log = useRef<HTMLOListElement>(null);
 
-  useEffect(() => {
-    fetch("/api/status").then((r) => r.json()).then(setServices).catch(() => {});
-    return () => { stopSpeaking(); recorder.current?.cancel(); endRoom(); };
+  const loadStatus = useCallback(async () => {
+    const r = await fetch("/api/status").catch(() => null);
+    if (r?.ok) setServices(await r.json());
+    setAccess(r?.status === 401 ? "passcode" : r?.status === 503 ? "closed" : "ok");
   }, []);
+
+  useEffect(() => {
+    void loadStatus();
+    return () => { stopSpeaking(); recorder.current?.cancel(); endRoom(); };
+  }, [loadStatus]);
   useEffect(() => {
     if (phase === "talk" && roomSound) startRoom();
     else endRoom();
@@ -235,7 +243,9 @@ export default function Page() {
           </ul>
           {services && !services.conversation && <p className="notice">Scripted demo: no AI key is set, so Margaret can only give a few fixed replies.</p>}
           {services && !services.listening && <p className="notice">No speech service is set up yet, so you&apos;ll need to type.</p>}
-          <button className="primary" onClick={begin}>Knock on Margaret&apos;s door</button>
+          {access === "passcode" && <Passcode onEnter={() => void loadStatus()} />}
+          {access === "closed" && <p className="notice">This site isn&apos;t set up yet.</p>}
+          {(access === "ok" || access === "checking") && <button className="primary" onClick={begin} disabled={access === "checking"}>Knock on Margaret&apos;s door</button>}
           <label className="check"><input type="checkbox" checked={saveCredits} onChange={(e) => setSaveCredits(e.target.checked)} /> Use the plain browser voice (for testing)</label>
           <label className="check"><input type="checkbox" checked={roomSound} onChange={(e) => setRoomSound(e.target.checked)} /> Quiet room sounds</label>
         </div>

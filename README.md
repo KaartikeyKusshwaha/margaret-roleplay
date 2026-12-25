@@ -1,5 +1,7 @@
 # Talking with Margaret
 
+Live site: https://margaret-roleplay.vercel.app (needs a passcode)
+
 A voice role-play for aged-care students. Margaret is a fictional 82-year-old with mild memory loss who doesn't want a shower. The student talks with her, then gets short feedback on communication, consent and dignity.
 
 ## Run it
@@ -40,7 +42,7 @@ Without keys it runs as a labelled scripted demo with typed input.
 
 ## Known limits
 
-- The public address has no login or rate limit, so anyone with the link can use up the free allowance.
+- The public site has one shared passcode (`ACCESS_CODE`), not separate logins or usage limits. On Vercel it stays closed until a passcode is set.
 - Cost figures use list prices in `lib/costs.ts`. Deepgram may charge more because the app opts out of its model training.
 - Groq's free plan allows 100 replies a day and about four or five a minute. After that, replies come from Gemini and are slower.
 - Cartesia's free plan is for non-commercial use.

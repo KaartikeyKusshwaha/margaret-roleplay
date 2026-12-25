@@ -23,7 +23,7 @@ One test session with six student turns (1 min 49 s) would cost **about US$0.05*
 - **Limited testing.** I ran seven scripted conversations and one full session with a computer-generated student voice. No students, trainers or people with experience of dementia have reviewed it yet.
 - **Distress detection can still miss things.** An early version missed a grieving student once, so I strengthened it. It then caught all 8 upset test lines, with no needless pauses on 8 ordinary ones, each tried twice. That is a small test I wrote myself, and it doesn't replace a trainer.
 - **Replies start after about 2 seconds,** or about 4 when the main AI service is busy. Margaret visibly listens and thinks in the meantime.
-- **Free plans aren't for real use.** Google may use free-tier content to improve its products, and Cartesia's free plan is non-commercial. There is no login or usage limit yet.
+- **Free plans aren't for real use.** Google may use free-tier content to improve its products, and Cartesia's free plan is non-commercial. The live site has one shared passcode, but no logins or usage limits yet.
 
 ## Next steps
 
